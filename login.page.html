@@ -1,0 +1,32 @@
+<ion-content class="ion-padding">
+
+    <h2>Login</h2>
+
+    <ion-item>
+        <ion-input
+                data-testid="email"
+                label="Email"
+                labelPlacement="stacked"
+                type="email">
+        </ion-input>
+    </ion-item>
+
+    <ion-item>
+        <ion-input
+                data-testid="password"
+                label="Password"
+                labelPlacement="stacked"
+                type="password">
+        </ion-input>
+    </ion-item>
+
+    <ion-button
+            data-testid="login-btn"
+            expand="block"
+            (click)="login()">
+
+        Login
+
+    </ion-button>
+
+</ion-content>
