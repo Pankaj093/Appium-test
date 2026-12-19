@@ -1,6 +1,16 @@
-const path = require('path');
+const fs = require('fs');
+
+const appPath =
+    process.env.APP_PATH || 'C:\\AppiumBuilds\\test.apk';
+
+if (!fs.existsSync(appPath)) {
+    throw new Error(
+        `APK not found: ${appPath}`
+    );
+}
 
 module.exports = {
+
     appium: {
         hostname: '127.0.0.1',
         port: 4723,
@@ -17,14 +27,12 @@ module.exports = {
 
         'appium:udid': 'RZCW20LAEDX',
 
-        'appium:app': path.join(
-            __dirname,
-            'apps',
-            'test.apk'
-        ),
+        'appium:app': appPath,
 
         'appium:noReset': true,
+
         'appium:adbExecTimeout': 120000,
+
         'appium:newCommandTimeout': 120
     },
 
