@@ -108,37 +108,6 @@ async function clickLoginLink() {
     // METHOD 1: WebView CSS selector
     const hasWebView = await findWebView();
 
-    if (hasWebView) {
-
-        try {
-
-            const loginLink = await driver.$(
-                'a.already_account_txt'
-            );
-
-           await loginLink.waitForClickable({
-        timeout: 10000
-        });
-
-     // Wait 3 seconds before clicking Login
-     await driver.pause(6000);
-
-await loginLink.click();
-
-            await loginLink.click();
-
-            console.log('Login clicked via WebView');
-
-            return 'WEBVIEW';
-
-        } catch (error) {
-
-            console.log(
-                'WebView selector failed:',
-                error.message
-            );
-        }
-    }
 
     // METHOD 2: Native Android selector
     await driver.switchContext('NATIVE_APP');
@@ -174,42 +143,7 @@ await loginLink.click();
         }
     }
 
-    // METHOD 3: Optional coordinate tap
-    // Only use coordinates that you have verified
-    // for the current screen and emulator.
 
-    const tapX = Number(process.env.LOGIN_TAP_X);
-    const tapY = Number(process.env.LOGIN_TAP_Y);
-
-    if (
-        process.env.LOGIN_TAP_X &&
-        process.env.LOGIN_TAP_Y &&
-        Number.isFinite(tapX) &&
-        Number.isFinite(tapY) &&
-        tapX >= 0 &&
-        tapY >= 0
-    ) {
-
-        const rect = await driver.getWindowRect();
-
-        if (
-            tapX >= rect.width ||
-            tapY >= rect.height
-        ) {
-            throw new Error(
-                'Login tap coordinates are outside the screen'
-            );
-        }
-
-        await driver.execute('mobile: clickGesture', {
-            x: Math.round(tapX + rect.x),
-            y: Math.round(tapY + rect.y)
-        });
-
-        console.log('Coordinate tap executed');
-
-        return 'COORDINATES';
-    }
 
     throw new Error(
         'Login link not found. No fallback coordinates configured.'
