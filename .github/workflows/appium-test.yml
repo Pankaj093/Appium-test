@@ -71,8 +71,8 @@ jobs:
             exit 1
           }
 
-          test -f test.js || {
-            echo "ERROR: test.js not found"
+          test -f run.js || {
+            echo "ERROR: run.js not found"
             exit 1
           }
 
