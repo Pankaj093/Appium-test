@@ -14,8 +14,10 @@ jobs:
     runs-on:
       - self-hosted
       - Windows
-      - X64
-
+      - X64 
+    
+    env:
+      APP_PATH: 'C:\AppiumBuilds\test.apk' 
     defaults:
       run:
         shell: cmd
@@ -36,7 +38,13 @@ jobs:
 
       - name: Check Android Device
         run: adb devices
-
+      - name: Verify APK
+        run: |
+          echo APK Path: %APP_PATH%
+          if not exist "%APP_PATH%" (
+            echo ERROR: APK file not found
+            exit /b 1
+          )
       - name: Install Dependencies
         run: npm ci
 
