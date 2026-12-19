@@ -116,9 +116,14 @@ async function clickLoginLink() {
                 'a.already_account_txt'
             );
 
-            await loginLink.waitForClickable({
-                timeout: 10000
-            });
+           await loginLink.waitForClickable({
+        timeout: 10000
+        });
+
+     // Wait 3 seconds before clicking Login
+     await driver.pause(6000);
+
+await loginLink.click();
 
             await loginLink.click();
 
@@ -153,7 +158,8 @@ async function clickLoginLink() {
             for (const element of elements) {
 
                 if (await element.isDisplayed()) {
-
+                  // Wait 3 seconds before clicking Login
+                    await driver.pause(6000)
                     await element.click();
 
                     console.log('Login clicked via native');
