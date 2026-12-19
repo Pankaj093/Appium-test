@@ -8,6 +8,7 @@ name: Appium Android Testing
 
 jobs:
   android-test:
+
     name: Test Android Device
 
     runs-on:
@@ -15,12 +16,20 @@ jobs:
       - Windows
       - X64
 
+    defaults:
+      run:
+        shell: cmd
+
     steps:
+
       - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Check Node.js
         run: node --version
+
+      - name: Check NPM
+        run: npm --version
 
       - name: Check Appium
         run: appium --version
@@ -31,5 +40,19 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Check Appium Server
+        run: curl --fail http://127.0.0.1:4723/status
+
       - name: Run Appium Test
-        run: npm test
+        env:
+          TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+        run: node test.js
+
+      - name: Upload Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-screenshots
+          path: screenshots/
+          if-no-files-found: warn
