@@ -25,7 +25,7 @@ module.exports = {
 
         'appium:noReset': true,
 
-        'appium:newCommandTimeout': 120
+        'appium:newCommandTimeout': 120000
     },
 
     credentials: {
