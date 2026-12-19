@@ -24,8 +24,8 @@ module.exports = {
         ),
 
         'appium:noReset': true,
-
-        'appium:newCommandTimeout': 120000
+        'appium:adbExecTimeout': 120000,
+        'appium:newCommandTimeout': 120
     },
 
     credentials: {
