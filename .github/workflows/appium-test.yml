@@ -1,66 +1,85 @@
-name: Appium Android Testing
+name: Appium Android Cloud Testing
 
 'on':
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 jobs:
   android-test:
-
-    name: Test Android Device
-
-    runs-on:
-      - self-hosted
-      - Windows
-      - X64 
-    
-    env:
-      APP_PATH: 'C:\AppiumBuilds\test.apk' 
-    defaults:
-      run:
-        shell: cmd
+    name: Test Android App
+    runs-on: ubuntu-latest
 
     steps:
-
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
-      - name: Check Node.js
-        run: node --version
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
 
-      - name: Check NPM
-        run: npm --version
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Check Appium
-        run: appium --version
-
-      - name: Check Android Device
-        run: adb devices
-      - name: Verify APK
-        run: |
-          echo APK Path: %APP_PATH%
-          if not exist "%APP_PATH%" (
-            echo ERROR: APK file not found
-            exit /b 1
-          )
       - name: Install Dependencies
         run: npm ci
 
-      - name: Check Appium Server
-        run: curl --fail http://127.0.0.1:4723/status
+      - name: Install Appium
+        run: |
+          npm install -g appium
+          appium driver install uiautomator2
 
-      - name: Run Appium Test
-        env:
-          TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
-          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
-        run: node test.js
+      - name: Verify APK
+        run: |
+          test -f apps/test.apk
+          file apps/test.apk
+          ls -lh apps/test.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run Android Test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb devices
+
+            export APP_PATH="$GITHUB_WORKSPACE/apps/test.apk"
+            export DEVICE_UDID="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/{print $1; exit}')"
+
+            test -n "$DEVICE_UDID"
+
+            appium --port 4723 > appium.log 2>&1 &
+            APPIUM_PID=$!
+            trap 'kill "$APPIUM_PID" 2>/dev/null || true' EXIT
+
+            for i in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:4723/status > /dev/null; then
+                break
+              fi
+              sleep 2
+            done
+
+            curl --fail http://127.0.0.1:4723/status
+            node test.js
 
       - name: Upload Screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: appium-screenshots
-          path: screenshots/
+          name: screenshots
+          path: |
+            screenshots/
+            appium.log
           if-no-files-found: warn
