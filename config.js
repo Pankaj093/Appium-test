@@ -1,16 +1,6 @@
-const fs = require('fs');
-
-const appPath =
-    process.env.APP_PATH || 'C:\\AppiumBuilds\\test.apk';
-
-if (!fs.existsSync(appPath)) {
-    throw new Error(
-        `APK not found: ${appPath}`
-    );
-}
+const path = require('path');
 
 module.exports = {
-
     appium: {
         hostname: '127.0.0.1',
         port: 4723,
@@ -23,21 +13,17 @@ module.exports = {
 
         'appium:automationName': 'UiAutomator2',
 
-        'appium:deviceName': 'Android Device',
+        'appium:deviceName': 'Android Emulator',
 
-        'appium:udid': 'RZCW20LAEDX',
+        'appium:udid':
+            process.env.DEVICE_UDID || 'emulator-5554',
 
-        'appium:app': appPath,
-
-        'appium:noReset': true,
+        'appium:app':
+            process.env.APP_PATH ||
+            path.join(__dirname, 'apps', 'test.apk'),
 
         'appium:adbExecTimeout': 120000,
 
         'appium:newCommandTimeout': 120
-    },
-
-    credentials: {
-        email: process.env.TEST_EMAIL,
-        password: process.env.TEST_PASSWORD
     }
 };
