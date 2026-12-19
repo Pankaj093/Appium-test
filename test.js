@@ -6,17 +6,18 @@ const config = require('./config');
 
 let driver;
 
-const screenshotFolder = path.join(__dirname, 'screenshots');
+const screenshotFolder = path.join(
+    __dirname,
+    'screenshots'
+);
 
-if (!fs.existsSync(screenshotFolder)) {
-    fs.mkdirSync(screenshotFolder, {
-        recursive: true
-    });
-}
+fs.mkdirSync(screenshotFolder, {
+    recursive: true
+});
 
-// =====================================
+// ======================================
 // SAVE SCREENSHOT
-// =====================================
+// ======================================
 
 async function takeScreenshot(filename) {
 
@@ -25,40 +26,38 @@ async function takeScreenshot(filename) {
         filename
     );
 
+    // Native context captures the device screen
+    await driver.switchContext('NATIVE_APP');
+
     await driver.saveScreenshot(filePath);
 
     console.log('Screenshot saved:', filePath);
 }
 
-// =====================================
+// ======================================
 // SAVE PAGE SOURCE
-// =====================================
+// ======================================
 
 async function savePageSource(filename) {
 
     const source = await driver.getPageSource();
 
-    const filePath = path.join(
-        screenshotFolder,
-        filename
-    );
-
     fs.writeFileSync(
-        filePath,
+        path.join(screenshotFolder, filename),
         source,
         'utf8'
     );
 
-    console.log('Page source saved:', filePath);
+    console.log('Page source saved:', filename);
 }
 
-// =====================================
+// ======================================
 // FIND WEBVIEW
-// =====================================
+// ======================================
 
-async function switchToWebView() {
+async function findWebView() {
 
-    console.log('Searching for Ionic WebView...');
+    console.log('Searching for WebView...');
 
     let webview = null;
 
@@ -68,30 +67,29 @@ async function switchToWebView() {
 
             const contexts = await driver.getContexts();
 
-            console.log('Available contexts:', contexts);
+            console.log('Contexts:', contexts);
 
-            webview = contexts.find(context =>
-                typeof context === 'string' &&
-                context.startsWith('WEBVIEW')
+            webview = contexts.find(
+                c => typeof c === 'string' &&
+                     c.startsWith('WEBVIEW')
             );
 
             return Boolean(webview);
 
         }, {
             timeout: 10000,
-            interval: 1000,
-            timeoutMsg: 'WebView not found'
+            interval: 1000
         });
 
         await driver.switchContext(webview);
 
-        console.log('Switched to:', webview);
+        console.log('WebView found:', webview);
 
         return true;
 
     } catch (error) {
 
-        console.log('WebView not available');
+        console.log('WebView unavailable');
 
         await driver.switchContext('NATIVE_APP');
 
@@ -99,27 +97,54 @@ async function switchToWebView() {
     }
 }
 
-// =====================================
-// METHOD 2: CLICK USING NATIVE TEXT
-// =====================================
+// ======================================
+// CLICK LOGIN LINK
+// ======================================
 
-async function clickLoginNative() {
+async function clickLoginLink() {
 
-    console.log('Trying native Android selector...');
+    console.log('Searching for Log in here...');
 
+    // METHOD 1: WebView CSS selector
+    const hasWebView = await findWebView();
+
+    if (hasWebView) {
+
+        try {
+
+            const loginLink = await driver.$(
+                'a.already_account_txt'
+            );
+
+            await loginLink.waitForClickable({
+                timeout: 10000
+            });
+
+            await loginLink.click();
+
+            console.log('Login clicked via WebView');
+
+            return 'WEBVIEW';
+
+        } catch (error) {
+
+            console.log(
+                'WebView selector failed:',
+                error.message
+            );
+        }
+    }
+
+    // METHOD 2: Native Android selector
     await driver.switchContext('NATIVE_APP');
 
-    const selectors = [
-
+    const nativeSelectors = [
         '//*[@text="Log in here."]',
-
-        '//*[contains(@text, "Log in here")]',
-
-        '//*[contains(@content-desc, "Log in here")]'
-
+        '//*[contains(@text,"Log in here")]',
+        '//*[contains(@content-desc,"Log in here")]'
     ];
 
-    for (const selector of selectors) {
+    for (const selector of nativeSelectors) {
 
         try {
 
@@ -131,10 +156,7 @@ async function clickLoginNative() {
 
                     await element.click();
 
-                    console.log(
-                        'Clicked using native selector: METHOD 2',
-                        selector
-                    );
+                    console.log('Login clicked via native');
 
                     return 'NATIVE';
                 }
@@ -142,109 +164,123 @@ async function clickLoginNative() {
 
         } catch (error) {
 
-            console.log(
-                'Native selector failed:',
-                selector
-            );
+            console.log('Native selector failed');
         }
     }
 
-    return null;
-}
+    // METHOD 3: Optional coordinate tap
+    // Only use coordinates that you have verified
+    // for the current screen and emulator.
 
+    const tapX = Number(process.env.LOGIN_TAP_X);
+    const tapY = Number(process.env.LOGIN_TAP_Y);
 
-// =====================================
-// AUTOMATIC LOGIN LINK CLICK
-// =====================================
+    if (
+        process.env.LOGIN_TAP_X &&
+        process.env.LOGIN_TAP_Y &&
+        Number.isFinite(tapX) &&
+        Number.isFinite(tapY) &&
+        tapX >= 0 &&
+        tapY >= 0
+    ) {
 
-async function clickLoginLink() {
+        const rect = await driver.getWindowRect();
 
-    console.log('================================');
-    console.log('SEARCHING FOR LOGIN LINK');
-    console.log('================================');
+        if (
+            tapX >= rect.width ||
+            tapY >= rect.height
+        ) {
+            throw new Error(
+                'Login tap coordinates are outside the screen'
+            );
+        }
 
-    const webviewFound = await switchToWebView();
+        await driver.execute('mobile: clickGesture', {
+            x: Math.round(tapX + rect.x),
+            y: Math.round(tapY + rect.y)
+        });
 
-    const nativeResult = await clickLoginNative();
+        console.log('Coordinate tap executed');
 
-    if (nativeResult) {
-        return nativeResult;
+        return 'COORDINATES';
     }
 
+    throw new Error(
+        'Login link not found. No fallback coordinates configured.'
+    );
 }
 
-// =====================================
-// MAIN AUTOMATION
-// =====================================
+// ======================================
+// MAIN TEST
+// ======================================
 
 async function runAutomation() {
 
-    let clickMethod = null;
+    let result = 'FAIL';
 
     try {
 
-        console.log('Connecting to Appium...');
+        console.log('================================');
+        console.log('STARTING APPIUM TEST');
+        console.log('================================');
 
         driver = await remote({
             ...config.appium,
             capabilities: config.capabilities
         });
 
-        console.log('Appium connected successfully');
+        console.log('Appium connected');
 
-        // Capture welcome screen
-        await takeScreenshot('welcome-screen.png');
+        // STEP 1: Capture welcome screen
+        console.log('Capturing welcome screen...');
 
-        // Save original page source
-        await savePageSource('welcome-source.xml');
+        await takeScreenshot('01-welcome-screen.png');
 
-        // Click "Log in here."
-        clickMethod = await clickLoginLink();
+        await savePageSource('01-welcome-source.xml');
 
-        console.log(
-            'Login click method:',
-            clickMethod
-        );
+        // STEP 2: Click login link
+        console.log('Clicking Log in here...');
 
-        // Allow the navigation to render
-        await driver.pause(1500);
+        const clickMethod = await clickLoginLink();
 
-        // Capture resulting screen
-        await takeScreenshot('after-login-click.png');
+        console.log('Click method:', clickMethod);
 
-        // Save resulting page source
-        await savePageSource('after-login-source.xml');
+        // STEP 3: Let navigation render
+        // This is a fallback delay, not a page assertion.
+        await driver.pause(2000);
+
+        // STEP 4: Capture screen after click
+        console.log('Capturing screen after login click...');
+
+        await takeScreenshot('02-after-login-click.png');
+
+        // STEP 5: Save page source
+        await savePageSource('02-login-source.xml');
+
+        result = 'CAPTURE COMPLETED';
 
         console.log('================================');
-        console.log('LOGIN LINK CLICK EXECUTED');
-        console.log('METHOD:', clickMethod);
+        console.log(result);
+        console.log('Click method:', clickMethod);
         console.log('================================');
 
         console.log(
-            'Check after-login-click.png to verify navigation.'
+            'Review 02-after-login-click.png to ' +
+            'confirm that the login page opened.'
         );
 
     } catch (error) {
 
-        console.error('================================');
-        console.error('TEST RESULT: FAIL');
-        console.error('================================');
-
-        console.error(error.message || error);
+        console.error('TEST FAILED:', error.message);
 
         if (driver) {
 
             try {
-
                 await takeScreenshot('login-failed.png');
-
-                await savePageSource('failed-source.xml');
-
-            } catch (screenshotError) {
-
+            } catch (e) {
                 console.error(
-                    'Diagnostic capture failed:',
-                    screenshotError.message
+                    'Screenshot failed:',
+                    e.message
                 );
             }
         }
@@ -264,17 +300,17 @@ async function runAutomation() {
             } catch (error) {
 
                 console.error(
-                    'Session cleanup error:',
+                    'Session cleanup failed:',
                     error.message
                 );
             }
         }
+
+        console.log('Final result:', result);
     }
 }
 
 runAutomation().catch(error => {
-
     console.error(error);
-
     process.exitCode = 1;
 });
