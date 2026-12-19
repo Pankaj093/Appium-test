@@ -9,76 +9,98 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
+      # 1. Checkout repository and Git LFS APK
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           lfs: true
 
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
 
+      # 3. Setup Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 4. Install JavaScript dependencies
       - name: Install Dependencies
         run: npm ci
 
+      # 5. Install Appium and Android driver
       - name: Install Appium
         run: |
           npm install -g appium
           appium driver install uiautomator2
+          appium driver list --installed
 
+      # 6. Verify APK was downloaded successfully
       - name: Verify APK
         run: |
-          test -f apps/test.apk
+          echo "Checking Android APK..."
+
+          test -f apps/test.apk || {
+            echo "ERROR: apps/test.apk not found"
+            exit 1
+          }
+
           file apps/test.apk
           ls -lh apps/test.apk
 
+          # Check that we downloaded the actual APK,
+          # not a Git LFS pointer file.
+          unzip -t apps/test.apk > /dev/null || {
+            echo "ERROR: APK is invalid or LFS download failed"
+            exit 1
+          }
+
+          echo "APK verification successful"
+
+      # 7. Verify test script exists
+      - name: Verify Automation Script
+        run: |
+          test -f scripts/run-appium.sh || {
+            echo "ERROR: scripts/run-appium.sh not found"
+            exit 1
+          }
+
+          test -f test.js || {
+            echo "ERROR: test.js not found"
+            exit 1
+          }
+
+          echo "Automation files found"
+
+      # 8. Enable hardware acceleration
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # 9. Start Android emulator and execute Appium
       - name: Run Android Test
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          script: |
-            adb devices
+          profile: pixel_6
+          script: bash scripts/run-appium.sh
 
-            export APP_PATH="$GITHUB_WORKSPACE/apps/test.apk"
-            export DEVICE_UDID="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/{print $1; exit}')"
-
-            test -n "$DEVICE_UDID"
-
-            appium --port 4723 > appium.log 2>&1 &
-            APPIUM_PID=$!
-            trap 'kill "$APPIUM_PID" 2>/dev/null || true' EXIT
-
-            for i in $(seq 1 30); do
-              if curl --fail --silent http://127.0.0.1:4723/status > /dev/null; then
-                break
-              fi
-              sleep 2
-            done
-
-            curl --fail http://127.0.0.1:4723/status
-            node test.js
-
+      # 10. Upload screenshots and Appium logs
       - name: Upload Screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: appium-test-results
           path: |
             screenshots/
             appium.log
