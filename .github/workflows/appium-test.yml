@@ -1,1 +1,26 @@
+name: Appium Android Testing
 
+on:
+  workflow_dispatch:
+
+jobs:
+  android-test:
+    runs-on:
+      - self-hosted
+      - Windows
+      - X64
+      - appium
+      - android
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Check Android Device
+        run: adb devices
+
+      - name: Check Appium
+        run: appium --version
